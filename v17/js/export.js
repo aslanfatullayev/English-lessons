@@ -88,16 +88,17 @@ function lessonSections(id){
   sec.push({n:3,title:'Vocabulary Revision',min:M.rev,tokens:vr});
   sec.push({n:4,title:'Warm-up Activity: '+l.warm.title,min:M.warm,art:{svg:ART.scene(id,'b'),w:250},tokens:parseMd(l.warm.md)});
   sec.push({n:5,title:'Lesson Introduction',min:M.intro,tokens:parseMd(l.intro)});
+  var W=C.words(id);
+  sec.push({n:8,pageBreak:true,title:W.length+' New Vocabulary Words',min:M.voc,art:{svg:ART.ribbon(id),w:300},tokens:(l.vocabNote?parseMd(l.vocabNote):[]).concat([wordTbl(W)])});
   sec.push({n:6,title:'Topic Explanation: '+l.explain.title,min:M.exp,art:{svg:ART.scene(id,'a'),w:300},tokens:parseMd(l.explain.md)});
   var sbt=[P('Student\'s Book tasks. Page and exercise numbers follow the Teacher\'s Book: '+(r.tb||[]).join('; ')),TBL(['SB','Task',"Answers (Teacher's Book)"],(l.sbp||[]).map(function(x){return [x[0],x[1],x[2]||'—'];}),{plain:true,w:[62,'*','*']})];
   if(l.sbNote)sbt=sbt.concat(parseMd(l.sbNote));
   sec.push({n:7,title:"Student's Book Practice",min:M.sb,tokens:sbt});
-  var W=C.words(id);
-  sec.push({n:8,pageBreak:true,title:W.length+' New Vocabulary Words',min:M.voc,art:{svg:ART.ribbon(id),w:300},tokens:(l.vocabNote?parseMd(l.vocabNote):[]).concat([wordTbl(W)])});
-  ['h1','h2'].forEach(function(k,i){var x=l[k];
-    sec.push({n:9+i,pageBreak:true,title:(i?'Topic Practice Handout: ':'Speaking Handout: ')+x.title,min:M[k],art:{svg:i?ART.ribbon(id):ART.comic(id),w:i?300:330},tokens:handoutTokens(l,k,true)});});
+  [['h2',1],['h1',0]].forEach(function(p){var k=p[0],i=p[1],x=l[k];
+    sec.push({n:9,pageBreak:true,title:(i?'Topic Practice Handout: ':'Speaking Handout: ')+x.title,min:M[k],art:{svg:i?ART.ribbon(id):ART.comic(id),w:i?300:330},tokens:handoutTokens(l,k,true)});});
   sec.push({n:11,title:'Homework Assignment',min:M.hwk,tokens:[P('Homework comes from the Gateway Workbook. It will be checked at the start of the next lesson.')].concat(hwTokens(l))});
   sec.push({n:12,title:'Lesson Review',min:M.rev2,tokens:parseMd(l.review)});
+  sec.forEach(function(s,i){s.n=i+1;});
   return sec;
 }
 function lessonHeader(l){var C=core();return {title:'Gateway Lesson '+pad(l.id)+' — '+l.title,lines:[l.unit+' · Month '+monthOf(l.id)+' · Lesson '+l.id+' of '+C.TOTAL,'Topic: '+(l.topic||''),'Duration: 120 minutes · '+core().words(l.id).length+' new words · 2 handouts']};}
@@ -133,11 +134,11 @@ function studentSections(id){
   var o=[T('Lesson goals',3),{t:'ul',items:l.goals||[]}];
   if((r.sb||[]).length){o.push(T("Student's Book",3));o.push(TBL(['Page','Section','Exercises'],(r.sb||[]).map(function(x){return ['p.'+x.p,x.s,x.ex||''];}),{plain:true,w:[50,'*',80]}));}
   add('Lesson Overview',o);
+  add(W.length+' New Vocabulary Words',[wordTbl(W)],{pageBreak:true,art:{svg:ART.ribbon(id),w:300}});
   add('Topic Explanation: '+l.explain.title,studentExplain(l.explain.md),{art:{svg:ART.scene(id,'a'),w:300}});
   var tasks=(l.sbp||[]).map(function(x){return [x[0],scrub(x[1])];});
   if(tasks.length)add("Student's Book Practice",[TBL(['SB','Task'],tasks,{plain:true,w:[70,'*']})]);
-  add(W.length+' New Vocabulary Words',[wordTbl(W)],{pageBreak:true,art:{svg:ART.ribbon(id),w:300}});
-  ['h1','h2'].forEach(function(k,i){add((i?'Topic Practice Handout: ':'Speaking Handout: ')+l[k].title,handoutTokens(l,k,false),{pageBreak:true,art:{svg:i?ART.ribbon(id):ART.comic(id),w:i?300:330}});});
+  [['h2',1],['h1',0]].forEach(function(p){var k=p[0],i=p[1];add((i?'Topic Practice Handout: ':'Speaking Handout: ')+l[k].title,handoutTokens(l,k,false),{pageBreak:true,art:{svg:i?ART.ribbon(id):ART.comic(id),w:i?300:330}});});
   add('Homework',hwStudentTokens(l),{pageBreak:true});
   return sec;
 }
@@ -201,7 +202,7 @@ function vocabDoc(id){
 }
 function handoutDoc(id,k){
   var l=core().BYID[id],x=l[k];
-  return {id:id,art:k==='h1'?'comic':'ribbon',title:(k==='h1'?'HANDOUT 1 — SPEAKING':'HANDOUT 2 — TOPIC PRACTICE')+': '+x.title,lines:['Lesson '+id+' — '+l.title,'Topic: '+(l.topic||''),'Name: ____________________   Date: ______________'],sections:[{title:'Tasks',tokens:handoutTokens(l,k,false)}]};
+  return {id:id,art:k==='h1'?'comic':'ribbon',title:(k==='h1'?'HANDOUT 1 — SPEAKING':'HANDOUT 2 — TOPIC PRACTICE')+': '+x.title,lines:['Lesson '+id+' — '+l.title+((l.topic||'').length<70?'  ·  Topic: '+l.topic:''),'Name: ____________________   Date: ______________'],sections:[{title:'Tasks',tokens:handoutTokens(l,k,false)}]};
 }
 
 /* ---------- toast ---------- */
@@ -266,29 +267,29 @@ function inlPdf(s,plain,base){
 }
 var THM={a:NAVY,b:ACC,l:'#f3eee2',d:NAVY,m:'#c9c0ac'};
 function setTheme(id){var p=id&&window.ART?ART.pal(id):null;THM=p?{a:p.a,b:p.b,l:p.l,d:p.d,m:p.m}:{a:NAVY,b:ACC,l:'#f3eee2',d:NAVY,m:'#c9c0ac'};}
-function mkLayout(TH){return {hLineWidth:function(){return .5;},vLineWidth:function(){return .5;},hLineColor:function(){return TH.m||'#c9c0ac';},vLineColor:function(){return TH.m||'#c9c0ac';},paddingLeft:function(){return 4;},paddingRight:function(){return 4;},paddingTop:function(){return 2.5;},paddingBottom:function(){return 2.5;},fillColor:function(r){return r===0?TH.l:null;}};}
+function mkLayout(TH,z){z=z||1;return {hLineWidth:function(){return .5;},vLineWidth:function(){return .5;},hLineColor:function(){return TH.m||'#c9c0ac';},vLineColor:function(){return TH.m||'#c9c0ac';},paddingLeft:function(){return 4;},paddingRight:function(){return 4;},paddingTop:function(){return 2.5*z;},paddingBottom:function(){return 2.5*z;},fillColor:function(r){return r===0?TH.l:null;}};}
 function tokensPdf(tokens,opt){
-  var TH=THM;opt=opt||{};var fs=opt.fs||10,o=[];
+  var TH=THM;opt=opt||{};var fs=opt.fs||10,o=[],z=opt.z||1,LH=opt.z&&opt.z<1?1.08:1.15;
   tokens.forEach(function(k){
     if(k.t==='h'){
       var pm=String(k.s).match(/^(Part|Exercise)\s*(\d+)\s*[—–-]\s*(.*)$/i);
-      if(pm)o.push({table:{widths:[22,'*'],body:[[{text:pm[2],bold:true,color:'#fff',fillColor:TH.a,alignment:'center',fontSize:10.5,margin:[0,2,0,2]},{text:[{text:pm[1].toUpperCase()+'  ',fontSize:7.5,bold:true,color:TH.b}].concat(inlPdf(pm[3],false,{bold:true,color:TH.d,fontSize:11})),fillColor:TH.l,margin:[4,3,0,2]}]]},layout:{hLineWidth:function(){return 0;},vLineWidth:function(){return 0;}},margin:[0,8,0,4],keepWithNext:true});
+      if(pm)o.push({table:{widths:[22,'*'],body:[[{text:pm[2],bold:true,color:'#fff',fillColor:TH.a,alignment:'center',fontSize:fs>=10?10.5:fs+0.5,margin:[0,2*z,0,2*z]},{text:[{text:pm[1].toUpperCase()+'  ',fontSize:7.5,bold:true,color:TH.b}].concat(inlPdf(pm[3],false,{bold:true,color:TH.d,fontSize:fs>=10?11:fs+1})),fillColor:TH.l,margin:[4,3*z,0,2*z]}]]},layout:{hLineWidth:function(){return 0;},vLineWidth:function(){return 0;}},margin:[0,8*z,0,4*z],keepWithNext:true});
       else o.push({text:inlPdf(k.s),style:k.l<=3?'h3':'h4',keepWithNext:true});}
     else if(k.t==='ref'){var Rf=k.R,rows=Rf.rules.map(function(r){return [{text:[{text:r.h+'\n',bold:true,color:TH.d,fontSize:10}].concat(r.ex.map(function(e){return {text:'  ▸ '+e.replace(/[*]/g,'')+'\n',fontSize:9};})),fillColor:TH.l,margin:[4,3,4,3]}];});
-      o.push({table:{widths:['*'],body:[[{text:'REMEMBER  ·  use this when you do the tasks',bold:true,color:'#fff',fillColor:TH.a,fontSize:9,margin:[6,3,0,3]}]].concat(rows)},layout:{hLineWidth:function(){return .6;},vLineWidth:function(){return .6;},hLineColor:function(){return TH.m;},vLineColor:function(){return TH.m;}},margin:[0,2,0,6]});
+      o.push({table:{widths:['*'],body:[[{text:'REMEMBER  ·  use this when you do the tasks',bold:true,color:'#fff',fillColor:TH.a,fontSize:9,margin:[6,3,0,3]}]].concat(rows)},layout:{hLineWidth:function(){return .6;},vLineWidth:function(){return .6;},hLineColor:function(){return TH.m;},vLineColor:function(){return TH.m;}},margin:[0,2,0,6*z]});
       if(Rf.cats){var cc=Rf.cats.map(function(c){return {stack:[{text:c.label,bold:true,color:'#fff',fillColor:TH.a,fontSize:9,margin:[3,2,3,2]}].concat(c.words.map(function(w){var sv=ART.word(w);return {columns:[sv?{svg:sv,width:13}:{text:'',width:13},{text:w,fontSize:8.5,margin:[3,1,0,0]}],columnGap:2,margin:[3,1,0,0]};})),margin:[0,0,0,3]};});
         o.push({table:{widths:cc.map(function(){return '*';}),dontBreakRows:true,body:[cc]},layout:{hLineWidth:function(){return .6;},vLineWidth:function(){return .6;},hLineColor:function(){return TH.m;},vLineColor:function(){return TH.m;}},margin:[0,0,0,6]});}
       if(Rf.preps){var cells=Rf.preps.map(function(p){return {stack:[{svg:ART.prepSvg(p,k.id),width:62,alignment:'center'},{text:p,fontSize:8,bold:true,alignment:'center',color:TH.d}],margin:[0,2,0,2]};});
         for(var pq=0;pq<cells.length;pq+=4){var pr=cells.slice(pq,pq+4);while(pr.length<4)pr.push({text:''});o.push({table:{widths:['*','*','*','*'],dontBreakRows:true,body:[pr]},layout:{hLineWidth:function(){return .6;},vLineWidth:function(){return .6;},hLineColor:function(){return TH.m;},vLineColor:function(){return TH.m;}},margin:[0,0,0,pq+4>=cells.length?8:0]});}}}
-    else if(k.t==='svg')o.push({svg:k.svg,width:Math.min(k.w||480,opt.landscape?330:480),alignment:'center',margin:[0,2,0,6]});
-    else if(k.t==='p')o.push({text:inlPdf(k.s),margin:[0,0,0,5],lineHeight:1.15});
+    else if(k.t==='svg')o.push({svg:k.svg,width:Math.min(k.w||480,opt.landscape?330:(opt.svgW||480)),alignment:'center',margin:[0,2*z,0,6*z]});
+    else if(k.t==='p')o.push({text:inlPdf(k.s),margin:[0,0,0,5*z],lineHeight:LH});
     else if(k.t==='note'&&k.s.split('\n').every(function(x){return /^[A-Za-z]{1,10}:\s/.test(x);})){
       k.s.split('\n').forEach(function(x,ix){var mm=x.match(/^([A-Za-z]{1,10}):\s*(.*)$/),right=ix%2===1,col=right?TH.b:TH.a;
-        o.push({table:{widths:['*'],body:[[{text:[{text:mm[1]+'  ',bold:true,color:col,fontSize:8}].concat(inlPdf(mm[2])),fillColor:right?'#ffffff':TH.l,margin:[4,3,4,3]}]]},layout:{hLineWidth:function(){return 1.3;},vLineWidth:function(){return 1.3;},hLineColor:function(){return col;},vLineColor:function(){return col;}},margin:right?[70,2,0,3]:[0,2,70,3],dontBreakRows:true});});
+        o.push({table:{widths:['*'],body:[[{text:[{text:mm[1]+'  ',bold:true,color:col,fontSize:8}].concat(inlPdf(mm[2])),fillColor:right?'#ffffff':TH.l,margin:[4,3,4,3]}]]},layout:{hLineWidth:function(){return 1.3;},vLineWidth:function(){return 1.3;},hLineColor:function(){return col;},vLineColor:function(){return col;}},margin:right?[70,2*z,0,3*z]:[0,2*z,70,3*z],dontBreakRows:true});});
     }
-    else if(k.t==='note')o.push({table:{widths:['*'],body:[[{stack:k.s.split('\n').map(function(x){return {text:inlPdf(x),lineHeight:1.15};}),fillColor:TH.l,margin:[2,2,2,2]}]]},layout:{hLineWidth:function(){return 0;},vLineWidth:function(i){return i===0?3:0;},vLineColor:function(){return TH.b;}},margin:[0,2,0,6]});
-    else if(k.t==='ul')o.push({ul:k.items.map(function(s){return {text:inlPdf(s),lineHeight:1.15};}),margin:[0,0,0,5]});
-    else if(k.t==='ol')o.push({ol:k.items.map(function(s){return {text:inlPdf(s),lineHeight:1.15};}),start:k.start,margin:[0,0,0,5]});
+    else if(k.t==='note')o.push({table:{widths:['*'],body:[[{stack:k.s.split('\n').map(function(x){return {text:inlPdf(x),lineHeight:1.15};}),fillColor:TH.l,margin:[2,2*z,2,2*z]}]]},layout:{hLineWidth:function(){return 0;},vLineWidth:function(i){return i===0?3:0;},vLineColor:function(){return TH.b;}},margin:[0,2*z,0,6*z]});
+    else if(k.t==='ul')o.push({ul:k.items.map(function(s){return {text:inlPdf(s),lineHeight:LH};}),margin:[0,0,0,5*z]});
+    else if(k.t==='ol')o.push({ol:k.items.map(function(s){return {text:inlPdf(s),lineHeight:LH};}),start:k.start,margin:[0,0,0,5*z]});
     else if(k.t==='tbl'){
       if(k.cards){
         var cols=opt.landscape?3:2,cells=[],cellOf=function(r){var wi=window.ART?ART.word(r[1]):'';var st={stack:[{text:[{text:r[0]+'  ',fontSize:7,color:'#a8a08c'},{text:r[1],bold:true,fontSize:11.5,color:TH.a},{text:'   '+r[2],fontSize:8.5,color:'#7a3a10'}],margin:[0,0,0,2]},{text:[{text:' UZ ',bold:true,color:'#fff',background:'#1d4ed8',fontSize:6.5},{text:'  '+r[3],fontSize:9}],margin:[0,0,0,1]},{text:[{text:' RU ',bold:true,color:'#fff',background:'#b45309',fontSize:6.5},{text:'  '+r[4],fontSize:9}],margin:[0,0,0,2]},{text:r[5],fontSize:7.5,color:'#5f6a7d',lineHeight:1.1}]};return {columns:[st,wi?{svg:wi,width:24,margin:[0,3,0,0]}:{text:'',width:2}],columnGap:3,margin:[2,2,2,2]};};
@@ -313,24 +314,24 @@ function tokensPdf(tokens,opt){
       var body=[];if(k.head)body.push(k.head.map(function(c){return cell(c,true);}));
       k.rows.forEach(function(r){var row=r.map(function(c){return cell(c,false);});while(row.length<n)row.push({text:''});body.push(row);});
       var widths=k.w&&k.w.length===n?k.w:Array.apply(null,Array(n)).map(function(){return '*';});
-      o.push({table:{headerRows:k.head?1:0,widths:widths,dontBreakRows:true,body:body},layout:mkLayout(TH),margin:[0,2,0,8]});
+      o.push({table:{headerRows:k.head?1:0,widths:widths,dontBreakRows:true,body:body},layout:mkLayout(TH,z),margin:[0,2*z,0,8*z]});
     }
   });
   return o;
 }
 function baseDD(o){
   return {
-    pageSize:'A4',pageOrientation:o.landscape?'landscape':'portrait',pageMargins:o.landscape?[28,40,28,38]:[40,46,40,42],
+    pageSize:'A4',pageOrientation:o.landscape?'landscape':'portrait',pageMargins:o.margins||(o.landscape?[28,40,28,38]:[40,46,40,42]),
     defaultStyle:{font:'DejaVu',fontSize:o.fs||10,color:'#1d2433'},
     styles:{
       title:{fontSize:18,bold:true,color:NAVY,margin:[0,0,0,2]},
-      sec:{fontSize:13,bold:true,color:NAVY,margin:[0,10,0,4]},
-      h3:{fontSize:11.5,bold:true,color:NAVY,margin:[0,7,0,3]},
-      h4:{fontSize:10.5,bold:true,color:NAVY,margin:[0,5,0,2]},
+      sec:{fontSize:13,bold:true,color:NAVY,margin:[0,10*(o.z||1),0,4*(o.z||1)]},
+      h3:{fontSize:11.5,bold:true,color:NAVY,margin:[0,7*(o.z||1),0,3*(o.z||1)]},
+      h4:{fontSize:10.5,bold:true,color:NAVY,margin:[0,5*(o.z||1),0,2*(o.z||1)]},
       meta:{fontSize:9,color:'#5f6a7d',margin:[0,0,0,2]}
     },
-    header:function(cp){return cp===1&&!o.headerOnFirst?null:{text:o.headerText||'Gateway Teacher Assistant',fontSize:8,color:'#7f93ba',margin:[o.landscape?28:40,18,0,0]};},
-    footer:function(cp,pc){return {text:(o.footerText||'Gateway Teacher Assistant')+'  ·  page '+cp+' of '+pc,alignment:'center',fontSize:8,color:'#7f93ba',margin:[0,14,0,0]};},
+    header:function(cp){return (cp===1&&!o.headerOnFirst)||o.noHeader?null:{text:o.headerText||'Gateway Teacher Assistant',fontSize:8,color:'#7f93ba',margin:[o.landscape?28:40,18,0,0]};},
+    footer:function(cp,pc){if(o.onPC)o.onPC(pc);return {text:(o.footerText||'Gateway Teacher Assistant')+'  ·  page '+cp+' of '+pc,alignment:'center',fontSize:8,color:'#7f93ba',margin:[0,o.margins?8:14,0,0]};},
     content:o.content
   };
 }
@@ -342,23 +343,23 @@ function secBar(s,withNo){
 }
 function docPdf(d,o){
   o=o||{};setTheme(d.id);
-  var W=o.landscape?786:515,c=[];
+  var W=o.landscape?786:(o.margins?595-o.margins[0]-o.margins[2]:515),c=[];
   if(d.cover&&window.ART){
     c.push({svg:ART.cover(d.id),width:W,margin:[0,0,0,10]});
     c.push({text:'LESSON '+d.id+' / '+core().TOTAL+'   ·   120 MINUTES',fontSize:9,bold:true,color:THM.b,margin:[0,0,0,3]});
     c.push({text:d.title,fontSize:20,bold:true,color:THM.d,margin:[0,0,0,3]});
   } else {
-    if(d.art&&window.ART&&d.id)c.push({svg:ART[d.art](d.id),width:o.landscape?300:(d.art==='comic'?370:330),alignment:'center',margin:[0,0,0,8]});
-    c.push({text:d.title,style:'title',color:THM.d});
+    if(d.art&&window.ART&&d.id)c.push({svg:ART[d.art](d.id),width:o.artW||(o.landscape?300:(d.art==='comic'?370:330)),alignment:'center',margin:[0,0,0,o.z?3:8]});
+    c.push({text:d.title,style:'title',color:THM.d,fontSize:o.titleFs||undefined});
   }
   (d.lines||[]).forEach(function(x){c.push({text:x,style:'meta'});});
-  c.push({canvas:[{type:'line',x1:0,y1:2,x2:W,y2:2,lineWidth:2.2,lineColor:THM.b}],margin:[0,3,0,6]});
+  c.push({canvas:[{type:'line',x1:0,y1:2,x2:W,y2:2,lineWidth:2.2,lineColor:THM.b}],margin:[0,3*(o.z||1),0,6*(o.z||1)]});
   d.sections.forEach(function(s){
     if(d.sections.length>1||o.showSecTitle)c.push(secBar(s,true));
     if(s.art&&window.ART)c.push({svg:s.art.svg,width:o.landscape?Math.min(s.art.w,300):s.art.w,alignment:'center',margin:[0,0,0,8]});
     c=c.concat(tokensPdf(s.tokens,o));
   });
-  return baseDD({landscape:o.landscape,fs:o.fs,content:c,headerText:o.headerText,footerText:o.footerText});
+  return baseDD({landscape:o.landscape,fs:o.fs,z:o.z,margins:o.margins,noHeader:o.noHeader,onPC:o.onPC,content:c,headerText:o.headerText,footerText:o.footerText});
 }
 function saveBlob(blob,name){
   var a=document.createElement('a'),url=URL.createObjectURL(blob);
@@ -377,6 +378,12 @@ function makePdf(dd,name,okMsg,busyMsg){
   }).catch(function(e){toast('PDF failed: '+(e&&e.message?e.message:e)+'. Please try again.',true);return false;});
 }
 
+/* compact print layout for handouts: fewer sheets (one page per handout where it fits, so Speaking + Topic Practice print double-sided on one sheet) */
+function hOpt(id,k,extra,cfg){
+  var f=cfg||(window.HFIT&&window.HFIT[id+k])||[9.5,.6];
+  var o={fs:f[0],z:f[1],margins:[32,30,32,30],noHeader:true,artW:k==='h1'?170:150,titleFs:14,svgW:f[2]||(f[0]<9.5?250:300),headerOnFirst:false};
+  for(var q in extra)o[q]=extra[q];return o;
+}
 /* ---------- public API ---------- */
 var GTX={
   monthOf:monthOf,MONTH_SIZE:MONTH_SIZE,
@@ -392,8 +399,10 @@ var GTX={
   pdfVocab:function(id){var d=vocabDoc(id);return makePdf(docPdf(d,{landscape:true,fs:9,vocabFs:9,headerText:'Gateway Teacher Assistant · Lesson '+id+' · Vocabulary',footerText:'Gateway Lesson '+pad(id)+' · Vocabulary'}),'Gateway_Lesson_'+pad(id)+'_Vocabulary.pdf','Vocabulary PDF downloaded: Gateway_Lesson_'+pad(id)+'_Vocabulary.pdf');},
   pdfHandout:function(id,k){
     var d=handoutDoc(id,k),nm=k==='h1'?'Speaking':'TopicPractice';
-    return makePdf(docPdf(d,{fs:11,headerOnFirst:false,headerText:'Gateway Teacher Assistant · Lesson '+id,footerText:'Lesson '+id+' · '+handoutName(k)}),'Gateway_Lesson_'+pad(id)+'_'+nm+'_Handout.pdf',handoutName(k)+' PDF downloaded.');
+    return makePdf(docPdf(d,hOpt(id,k,{headerText:'Gateway Teacher Assistant · Lesson '+id,footerText:'Lesson '+id+' · '+handoutName(k)})),'Gateway_Lesson_'+pad(id)+'_'+nm+'_Handout.pdf',handoutName(k)+' PDF downloaded.');
   },
+  _fit:function(id,k,cfg){var pc=0,d=handoutDoc(id,k),o=hOpt(id,k,{headerText:'x',footerText:'x',margins:[32,30,32,38]},cfg);o.onPC=function(n){pc=n;};
+    return loadPdf().then(function(){return new Promise(function(res,rej){try{window.pdfMake.createPdf(docPdf(d,o)).getBlob(function(){res(pc);});}catch(er){rej(er);}});});},
   pdfAllHandouts:function(){
     var C=core(),L=C.LES,n=L.length,full=n>=C.TOTAL;
     var c=[
@@ -404,30 +413,21 @@ var GTX={
       {text:'Gateway 2nd Edition A1+',fontSize:11,alignment:'center',color:'#5f6a7d',margin:[0,0,0,30]},
       {text:(full?'Complete course: ':'Partial collection: ')+n+' of '+C.TOTAL+' lessons · '+(n*2)+' handouts (Speaking + Topic Practice for every lesson)',fontSize:10.5,alignment:'center',color:'#5f6a7d'},
       {text:'',pageBreak:'after'},
-      {text:'Contents',style:'title',margin:[0,0,0,8]},
-      {toc:{numberStyle:{bold:false}}}
+      {text:'Contents',style:'title',margin:[0,0,0,3]},
+      {text:'To save paper: print pages 4–'+(n*2+3)+' double-sided (flip on the long edge). Every handout is exactly one page, so each sheet carries one lesson: Speaking on the front, Topic Practice on the back.',fontSize:9,color:'#5f6a7d',margin:[0,0,0,8]},
+      {toc:{numberStyle:{bold:false,fontSize:9.5}}}
     ];
-    var lastM=0;
     L.forEach(function(l){
-      var m=monthOf(l.id),first=true;
       ['h1','h2'].forEach(function(k,i){
-        var items=[];
-        if(i===0){
-          if(m!==lastM){items.push({text:'MONTH '+m+(m===Math.ceil(C.TOTAL/MONTH_SIZE)&&C.TOTAL%MONTH_SIZE?' (half month)':''),fontSize:10,bold:true,color:ACC,margin:[0,0,0,2]});lastM=m;}
-          items.push({text:'Lesson '+pad(l.id)+' — '+l.title,style:'title',fontSize:16,tocItem:true,tocStyle:{margin:[0,2,0,0]},tocMargin:[0,2,0,0]});
-          items.push({text:l.unit+' · '+(l.topic||''),style:'meta',margin:[0,0,0,6]});
-        } else items.push({text:'Lesson '+pad(l.id)+' — '+l.title+' (continued)',style:'meta',margin:[0,0,0,6]});
-        setTheme(l.id);
-        items.push({svg:i?ART.ribbon(l.id):ART.comic(l.id),width:i?300:340,alignment:'center',margin:[0,0,0,6]});
-        items.push({text:(i?'HANDOUT 2 — TOPIC PRACTICE':'HANDOUT 1 — SPEAKING')+': '+l[k].title,style:'sec',color:THM.d,margin:[0,2,0,2]});
-        items.push({text:'Name: ____________________   Date: ______________',fontSize:9,color:'#5f6a7d',margin:[0,0,0,6]});
-        items=items.concat(tokensPdf(parseMd(l[k].md),{fs:10.5}));
+        var items=docPdf(handoutDoc(l.id,k),hOpt(l.id,k)).content;
+        if(i===0){var mi=items.filter(function(x){return x&&x.style==='meta';})[0];if(mi){mi.tocItem=true;mi.tocStyle={fontSize:8.5};mi.tocMargin=[0,0.5,0,0];}}
+        var hfs=hOpt(l.id,k).fs;items.forEach(function(x){if(x&&x.fontSize==null&&!x.style&&!x.svg&&!x.canvas)x.fontSize=hfs;});
         items[0].pageBreak='before';
         c=c.concat(items);
       });
     });
-    var dd=baseDD({fs:10.5,content:c,headerText:'Gateway Teacher Assistant · Complete Handout Collection',footerText:'Complete Handout Collection'});
-    dd.header=function(cp){return cp<=2?null:{text:'Gateway Teacher Assistant · Complete Handout Collection',fontSize:8,color:'#7f93ba',margin:[40,18,0,0]};};
+    var dd=baseDD({fs:9.5,z:.6,margins:[32,30,32,30],content:c,headerText:'',footerText:'Complete Handout Collection — print double-sided: one sheet per lesson'});
+    dd.header=function(){return null;};
     return makePdf(dd,'Gateway_All_Handouts.pdf','All handouts PDF downloaded: '+n+' lessons, '+(n*2)+' handouts.','Preparing the PDF with '+(n*2)+' handouts — this can take up to a minute…');
   },
   _docs:{studentDoc:studentDoc,homeworkDoc:homeworkDoc,lessonDoc:lessonDoc,vocabDoc:vocabDoc,handoutDoc:handoutDoc,docParts:docParts}
