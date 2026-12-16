@@ -7,8 +7,8 @@ var TOTAL=META.totalLessons||LES.length;
 var $=function(s,r){return (r||document).querySelector(s);};
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 /* ---------- state ---------- */
-var mem={done:{},start:'',pace:'plan'};
-function load(){try{var s=localStorage.getItem('gta_state');if(s){var o=JSON.parse(s);mem.done=o.done||{};mem.start=o.start||'';mem.pace=o.pace||'plan';}}catch(e){}}
+var mem={done:{},start:'',pace:'plan',steps:{},gate:{}};
+function load(){try{var s=localStorage.getItem('gta_state');if(s){var o=JSON.parse(s);mem.done=o.done||{};mem.start=o.start||'';mem.pace=o.pace||'plan';mem.steps=o.steps||{};mem.gate=o.gate||{};}}catch(e){}}
 function save(){try{localStorage.setItem('gta_state',JSON.stringify(mem));}catch(e){}}
 load();
 function isDone(id){return !!mem.done[id];}
@@ -39,10 +39,7 @@ function printHTML(inner,title,lab,cls){
 }
 function handoutHTML(l,which,withKey){
   var h=l[which];if(!h)return '';
-  var t=which==='h1'?'Speaking Handout':'Topic Practice Handout';
-  var s='<h2>'+esc(t)+': '+esc(h.title)+'</h2><div class="nm">Name: ____________________ &nbsp; Date: ______________ &nbsp; Lesson '+l.id+' · '+esc(l.unit)+'</div>'+md(h.md);
-  if(withKey&&h.key)s+='<div class="pb"></div><h2>Teacher\'s key — '+esc(h.title)+'</h2>'+md(h.key);
-  return s;
+  return DSG.handout(l,which,withKey);
 }
 function wordsHTML(id,l){
   var W=words(id);
@@ -57,6 +54,13 @@ window.GTA={
   ph:function(id,which,key){var l=BYID[id];printHTML(handoutHTML(l,which,key),'Lesson '+id+' '+which,'Lesson '+id+' · '+l.title);},
   pw:function(id){printHTML(wordsHTML(id,BYID[id]),'Words L'+id,'Lesson '+id,'wordsonly');},
   pp:function(){printHTML($('#view').innerHTML,document.title,'');},
+  step:function(b,el){var o=mem.steps[CUR]=mem.steps[CUR]||{};if(o[b])delete o[b];else o[b]=1;save();el.classList.toggle('on',!!o[b]);barDraw();},
+  gate:function(b,v,el){var o=mem.gate[CUR]=mem.gate[CUR]||{};v=String(v).trim();if(v===''||isNaN(v)){delete o[b];v='';}else{v=Math.max(0,Math.min(100,+v));o[b]=v;}save();var m=el.closest('.gate').querySelector('.gmsg');m.innerHTML=gateMsg(b,v);},
+  goStage:function(s){var ids=Object.keys(B2S).filter(function(b){return B2S[b]===s;}).sort(function(x,y){return +x.slice(1)-+y.slice(1);});var e=document.getElementById(ids[0]);if(e)e.scrollIntoView({behavior:'smooth'});},
+  tm:function(k){if(k==='reset'){if(T.iv)clearInterval(T.iv);tmBind(CURB);tmDraw();return;}
+    if(T.run){T.left=Math.max(0,(T.end-Date.now())/1000);T.run=false;clearInterval(T.iv);}
+    else{if(T.idle&&T.b!==CURB)tmBind(CURB);if(T.left<=0)tmBind(T.b);T.idle=false;T.run=true;T.end=Date.now()+T.left*1000;T.iv=setInterval(tmDraw,250);}
+    tmDraw();},
   tgl:function(id,el){if(el.checked)mem.done[id]=true;else delete mem.done[id];save();nav();},
   setStart:function(v){mem.start=v;save();route();},
   setPace:function(v){mem.pace=v;save();route();}
@@ -79,10 +83,10 @@ function nav(){
 /* ---------- views ---------- */
 function V(html){$('#view').innerHTML=html;window.scrollTo(0,0);}
 function head(t,s){return '<h1>'+t+'</h1><p class="sub">'+(s||'')+'</p>';}
-function lrow(l){return '<a class="lrow'+(isDone(l.id)?' done':'')+'" href="#/lesson/'+l.id+'"><span class="n">'+l.id+'</span><span class="t"><b>'+esc(l.title)+'</b><small>'+esc(l.unit)+' · '+esc(l.topic||'')+(dateFor(l.id)?' · '+dateFor(l.id):'')+'</small></span><span>'+(isDone(l.id)?'<span class="tag">done</span>':'')+'</span></a>';}
+function lrow(l){return '<a class="lrow'+(isDone(l.id)?' done':'')+'" href="#/lesson/'+l.id+'"><span class="th" title="Lesson '+l.id+'">'+ART.thumb(l.id)+'<i>'+l.id+'</i></span><span class="t"><b>'+esc(l.title)+'</b><small>'+esc(l.unit)+' · '+esc(l.topic||'')+(dateFor(l.id)?' · '+dateFor(l.id):'')+'</small></span><span>'+(isDone(l.id)?'<span class="tag">done</span>':'')+'</span></a>';}
 function dash(){
   var d=doneCount(),n=nextLesson(),pc=Math.round(100*d/TOTAL);
-  var h=head('Gateway Teacher Assistant','Ready-made 120-minute English lessons for Gateway 2nd Edition A1+ — a digital assistant for teachers');
+  var h='<div class="hero"><div class="hero-art">'+ART.mosaic([3,14,21,33,46,51],600,150)+'</div><div class="hero-tx"><h1>Gateway Teacher Assistant</h1><p>Ready-made 120-minute English lessons for Gateway 2nd Edition A1+ — a digital assistant for teachers</p></div></div>';
   h+='<div class="grid g4"><div class="stat"><b>'+TOTAL+'</b><span>lessons in the course</span></div><div class="stat"><b>'+d+'</b><span>lessons taught</span></div><div class="stat"><b>'+(LES.length)+'</b><span>lessons ready on the site</span></div><div class="stat"><b>'+LES.reduce(function(a,l){return a+words(l.id).length;},0)+'</b><span>words in the vocabulary lists</span></div></div>';
   h+='<div class="card" style="margin-top:16px"><b>Course progress: '+pc+'%</b><div class="bar" style="margin-top:8px"><i style="width:'+pc+'%"></i></div></div>';
   if(n){h+='<div class="card"><span class="tag o">Next lesson</span><h2 style="margin-top:8px">Lesson '+n.id+'. '+esc(n.title)+'</h2><p class="sub" style="margin:0 0 12px">'+esc(n.unit)+' · '+esc(n.topic||'')+(dateFor(n.id)?' · '+dateFor(n.id):'')+'</p><a class="btn acc" href="#/lesson/'+n.id+'">Open lesson →</a></div>';}
@@ -119,7 +123,7 @@ function vocab(arg){
       if(sel&&String(l.id)!==sel)return;
       var W=words(l.id).filter(function(w){return !q||(w.en+' '+w.uz+' '+w.ru+' '+w.def).toLowerCase().indexOf(q)>-1;});
       if(!W.length)return;
-      o+='<div class="card"><div class="lhead"><h3 style="margin:0">Lesson '+l.id+'. '+esc(l.title)+' <span class="src">· '+W.length+' words</span></h3><button class="btn sm alt" onclick="GTA.pw('+l.id+')">Print / PDF</button></div>'+wordTable(W,true)+'</div>';
+      o+='<div class="card"><div class="lhead"><h3 style="margin:0">Lesson '+l.id+'. '+esc(l.title)+' <span class="src">· '+W.length+' words</span></h3><button class="btn sm alt" onclick="GTA.pw('+l.id+')">Print / PDF</button></div>'+DSG.vcards(W,true)+'</div>';
     });
     $('#vres').innerHTML=o||'<p class="empty">Nothing found.</p>';
   }
@@ -187,18 +191,62 @@ function books(){
 }
 /* ---------- lesson page ---------- */
 var COL=['#0f766e','#1d4ed8','#b45309','#7c3aed','#be123c','#14213d','#c2410c','#0e7490','#4d7c0f','#a21caf','#475569'];
-function blk(n,id,title,min,body){return '<section class="blk" id="'+id+'"><div class="bh"><span class="num">'+n+'</span><h2>'+title+'</h2>'+(min!=null?'<span class="min">'+min+' min</span>':'')+'</div><div class="bb">'+body+'</div></section>';}
+/* ---------- lesson stages (IPE standard, mapped onto the existing blocks), progress bar, timer, check gate ---------- */
+var ST7=[['Warm-up','Warm-up'],['Review','Review'],['Presentation','Present'],['Guided Practice','Guided'],['Freer Practice','Freer'],['Student Production','Produce'],['Wrap-up','Wrap-up']];
+var B2S={s2:2,s3:2,s4:1,s5:1,s6:3,s7:4,s8:3,s9:5,s10:6,s11:7,s12:7};
+var GATES={s6:'Below 80%: repeat the key rules with 2–3 new examples, then ask the check questions again.',s7:'Below 80%: go back to the Topic Explanation and redo 3–4 items orally with the Teacher\'s key, then check again.',s10:'Below 80%: re-read the REMEMBER box / Topic Explanation and do 3 more items of the same type on the board before homework.'};
+var CUR=0,BMIN={};
+function stepDone(b){return !!((mem.steps[CUR]||{})[b]);}
+function gateHTML(b){var v=(mem.gate[CUR]||{})[b];
+  return '<div class="gate" data-g="'+b+'"><b>✔ Check gate</b><label>Class answered correctly: <input type="number" min="0" max="100" step="5" inputmode="numeric" value="'+(v==null?'':v)+'" oninput="GTA.gate(\''+b+'\',this.value,this)"> %</label><span class="gmsg">'+gateMsg(b,v)+'</span><small>Your own estimate (answers are not collected automatically). Aim: 80% or more.</small></div>';}
+function gateMsg(b,v){if(v===''||v==null||isNaN(v))return '';v=+v;return v>=80?'<em class="ok">✓ '+v+'% — gate passed, move on.</em>':'<em class="low">'+v+'% — '+esc(GATES[b])+' <a href="#/lesson/'+CUR+'#s6">Go to Topic Explanation</a></em>';}
+function blk(n,id,title,min,body){
+  var sg=B2S[id],tag=sg?'<span class="stg" title="Lesson stage '+sg+' of 7">'+sg+' · '+ST7[sg-1][0]+'</span>':'';
+  BMIN[id]=min;
+  var dn=sg?'<button class="sdone'+(stepDone(id)?' on':'')+'" onclick="GTA.step(\''+id+'\',this)" title="Mark this part as done" aria-label="Mark done">✓</button>':'';
+  return '<section class="blk" id="'+id+'" data-min="'+(min==null?'':min)+'"><div class="bh"><span class="bi">'+ART.stage(n,34)+'<i>'+n+'</i></span><h2>'+title+'</h2>'+tag+(min!=null?'<span class="min">'+min+' min</span>':'')+dn+'</div><div class="bb">'+body+(GATES[id]?gateHTML(id):'')+'</div></section>';}
+function stageBar(id){
+  var chips=ST7.map(function(s,i){return '<button class="sc" data-s="'+(i+1)+'" onclick="GTA.goStage('+(i+1)+')" title="'+s[0]+'"><i>'+(i+1)+'</i><span>'+s[1]+'</span></button>';}).join('');
+  return '<div class="sbar" id="sbar"><div class="sch">'+chips+'</div><div class="sprog"><div class="spb"><u id="spf"></u></div><small id="spt"></small></div><div class="stm"><b id="tmv">00:00</b><button class="tb" id="tmg" onclick="GTA.tm(\'go\')" title="Start / pause / resume">▶</button><button class="tb" onclick="GTA.tm(\'reset\')" title="Reset timer">↺</button><small id="tml"></small></div></div>';}
+var T={b:null,total:0,left:0,run:false,end:0,iv:null,idle:true},CURB='s1';
+function fmt(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r;}
+function bname(b){var e=document.getElementById(b);var h=e&&e.querySelector('h2');return b==='s1'?'Whole lesson':(h?h.textContent.replace(/:.*$/,''):b);}
+function tmBind(b){var e=document.getElementById(b);var m=e&&e.getAttribute('data-min');var mm=(m===''||m==null)?120:+m;T.b=b;T.total=mm*60;T.left=T.total;T.idle=true;T.run=false;}
+function tmDraw(){var v=document.getElementById('tmv');if(!v)return;
+  if(T.run)T.left=Math.max(0,(T.end-Date.now())/1000);
+  v.textContent=fmt(T.left);v.className=T.run?'run':(T.left===0?'zero':'');
+  var g=document.getElementById('tmg');g.textContent=T.run?'⏸':'▶';g.title=T.run?'Pause':(T.idle?'Start':'Resume');
+  document.getElementById('tml').textContent=bname(T.b)+' · '+Math.round(T.total/60)+' min';
+  if(T.run&&T.left<=0){T.run=false;clearInterval(T.iv);v.className='zero';beep();}}
+function beep(){try{var C=window.AudioContext||window.webkitAudioContext,c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(function(){o.stop();c.close();},600);}catch(e){}}
+function barDraw(){
+  var st={};Object.keys(B2S).forEach(function(b){var s=B2S[b];st[s]=st[s]||{n:0,d:0};st[s].n++;if(stepDone(b))st[s].d++;});
+  var cs=document.querySelectorAll('#sbar .sc'),cur=B2S[CURB]||0;
+  cs.forEach(function(c){var s=+c.getAttribute('data-s'),x=st[s];c.className='sc'+(x&&x.d===x.n?' done':'')+(s===cur?' cur':'');});
+  var mins=0,all=0;Object.keys(B2S).forEach(function(b){var m=BMIN[b]||0;all+=m;if(stepDone(b))mins+=m;});
+  var pc=all?Math.round(mins/all*100):0;
+  var f=document.getElementById('spf');if(f)f.style.width=pc+'%';
+  var t=document.getElementById('spt');if(t)t.textContent=mins+' / '+all+' min · '+pc+'%';}
+function onScroll(){var ids=['s1'].concat(Object.keys(B2S).sort(function(a,b){return +a.slice(1)-+b.slice(1);})),cur='s1';
+  ids.forEach(function(b){var e=document.getElementById(b);if(e&&e.getBoundingClientRect().top<150)cur=b;});
+  if(cur!==CURB){CURB=cur;barDraw();if(T.idle)tmBind(cur),tmDraw();}}
+function initBar(id){
+  CUR=id;CURB='s1';if(T.iv)clearInterval(T.iv);T.run=false;
+  tmBind('s1');tmDraw();barDraw();onScroll();
+  if(window._gtaScroll)window.removeEventListener('scroll',window._gtaScroll);window._gtaScroll=onScroll;window.addEventListener('scroll',onScroll,{passive:true});}
 function lesson(id,sub){
   var l=BYID[id];if(!l){V(head('Lesson not found','This lesson is not ready yet.')+'<a class="btn" href="#/lessons">Back to all lessons</a>');return;}
   var S=stages(l),M={};S.forEach(function(s){M[s.k]=s.m;});
   var prev=BYID[id-1],next=BYID[id+1],r=l.refs||{};
-  var h='<div class="crumb">'+esc(l.unit)+' · Lesson '+l.id+' of '+TOTAL+(dateFor(id)?' · '+dateFor(id):'')+'</div>';
-  h+='<div class="lhead"><div><h1>'+esc(l.title)+'</h1><p class="sub">'+esc(l.topic||'')+'</p></div><div class="pillrow"><label class="chk"><input type="checkbox" '+(isDone(id)?'checked':'')+' onchange="GTA.tgl('+id+',this)"> Lesson taught</label><button class="btn alt sm" onclick="GTA.pp()">Print / PDF this page</button></div></div>';
+  var h='<div class="lw" style="'+DSG.theme(id)+'">'+DSG.cover(l,TOTAL);
+  h+='<div class="lhead"><div class="crumb">'+esc(l.unit)+' · Lesson '+l.id+' of '+TOTAL+(dateFor(id)?' · '+dateFor(id):'')+'</div><div class="pillrow"><label class="chk"><input type="checkbox" '+(isDone(id)?'checked':'')+' onchange="GTA.tgl('+id+',this)"> Lesson taught</label><button class="btn alt sm" onclick="GTA.pp()">Print / PDF this page</button></div></div>';
   h+='<div class="btnrow top"><details class="cpick"><summary class="btn acc">⧉ COPY FULL LESSON ▾</summary><div class="cpop"><button class="btn sm" onclick="GTX.copyLesson('+id+',\'teacher\')">Copy Teacher Version</button><button class="btn sm alt" onclick="GTX.copyLesson('+id+',\'student\')">Copy Student Version</button></div></details><button class="btn" onclick="GTX.pdfLesson('+id+',\'teacher\')">⬇ DOWNLOAD TEACHER PDF</button><button class="btn alt" onclick="GTX.pdfLesson('+id+',\'student\')">⬇ DOWNLOAD STUDENT PDF</button></div>';
   /* 1 overview */
   var o='<h3 style="margin-top:0">Lesson goals</h3>'+md((l.goals||[]).map(function(g){return '- '+g;}).join('\n'));
   o+='<h3>Gateway books for this lesson</h3><table><tr><th>Book</th><th>What to use</th></tr><tr><td>Student\'s Book</td><td>'+(r.sb||[]).map(function(x){return '<b>p.'+esc(x.p)+'</b> — '+esc(x.s)+(x.ex?', exercises '+esc(x.ex):'');}).join('<br>')+'</td></tr><tr><td>Teacher\'s Book</td><td>'+(r.tb||[]).map(esc).join('<br>')+'</td></tr><tr><td>Workbook (homework)</td><td>'+(l.hw||[]).map(function(x){return 'p.'+x.p+(x.ex?' (ex. '+esc(x.ex)+')':'');}).join(', ')+'</td></tr><tr><td>Vocabulary Book</td><td>'+(r.ows||[]).map(function(u){var m=META.ows[u];return 'Oxford Word Skills Basic, Unit '+u+(m?' «'+esc(m[0])+'», p.'+m[1]:'');}).join('<br>')+' <span class="src">(the Gateway Vocabulary Book was not provided)</span></td></tr></table>';
   o+='<h3>Lesson structure — 120 minutes</h3><div class="tl">'+S.map(function(s,i){return '<a href="#/lesson/'+id+'#s'+(i+2)+'" style="width:'+(s.m/120*100)+'%;background:'+COL[i]+'" title="'+esc(s.n)+' — '+s.m+' min">'+s.m+'</a>';}).join('')+'</div><div class="tlr">'+S.map(function(s,i){return '<span><i style="display:inline-block;width:10px;height:10px;background:'+COL[i]+';border-radius:2px"></i> '+esc(s.n)+' '+s.m+'′</span>';}).join('')+'</div>';
+  CUR=id;BMIN={};
+  h+=stageBar(id);
   h+=blk(1,'s1','Lesson Overview',null,o);
   /* 2 homework check */
   var hc;
@@ -212,23 +260,24 @@ function lesson(id,sub){
     vr='<p>Revise 15 words from the previous lesson (out of '+words(prev.id).length+'). <b>Game «Translation blitz»:</b> the teacher says a Russian word and students answer chorally with the English word and spell it; then the other way round (English → Uzbek). Write mistakes on the board.</p>'+wordTable(pw,false);}
   h+=blk(3,'s3','Vocabulary Revision',M.rev,vr);
   /* 4-6 */
-  h+=blk(4,'s4','Warm-up Activity: '+esc(l.warm.title),M.warm,md(l.warm.md));
+  h+=blk(4,'s4','Warm-up Activity: '+esc(l.warm.title),M.warm,DSG.warm(l));
   h+=blk(5,'s5','Lesson Introduction',M.intro,md(l.intro));
-  h+=blk(6,'s6','Topic Explanation: '+esc(l.explain.title),M.exp,md(l.explain.md));
+  h+=blk(6,'s6','Topic Explanation: '+esc(l.explain.title),M.exp,DSG.explain(l,words(id)));
   var sb='<p class="src">Student\'s Book tasks. Page and exercise numbers follow the Teacher\'s Book: '+(r.tb||[]).map(esc).join('; ')+'</p><table><tr><th style="width:90px">SB</th><th>Task</th><th style="width:34%">Answers (Teacher\'s Book)</th></tr>';
   (l.sbp||[]).forEach(function(x){sb+='<tr><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td><td>'+esc(x[2]||'—')+'</td></tr>';});
   sb+='</table>';if(l.sbNote)sb+=md(l.sbNote);
   h+=blk(7,'s7',"Student's Book Practice",M.sb,sb);
   var W=words(id);
-  var vb='<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyVocab('+id+')">⧉ COPY VOCABULARY</button><button class="btn sm" onclick="GTX.pdfVocab('+id+')">⬇ DOWNLOAD VOCABULARY PDF</button><button class="btn alt sm" onclick="GTA.pw('+id+')">Print word list</button><span class="src">'+W.length+' new words · IPA is British English</span></div>'+(l.vocabNote?md(l.vocabNote):'<div class="tip"><b>How to work (20 min):</b> 1) show the words by topic and drill them chorally (5′); 2) students copy the translation and IPA (5′); 3) game «Guess the word»: the teacher reads a definition (5′); 4) mini-dictation of 10 words (5′).</div>')+wordTable(W,true);
+  var vb='<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyVocab('+id+')">⧉ COPY VOCABULARY</button><button class="btn sm" onclick="GTX.pdfVocab('+id+')">⬇ DOWNLOAD VOCABULARY PDF</button><button class="btn alt sm" onclick="GTA.pw('+id+')">Print word list</button><span class="src">'+W.length+' new words · IPA is British English</span></div>'+(l.vocabNote?md(l.vocabNote):'<div class="tip"><b>How to work (20 min):</b> 1) show the words by topic and drill them chorally (5′); 2) students copy the translation and IPA (5′); 3) game «Guess the word»: the teacher reads a definition (5′); 4) mini-dictation of 10 words (5′).</div>')+DSG.vbanner(l)+DSG.vcards(W,true);
   h+=blk(8,'s8','60 New Vocabulary Words',M.voc,vb);
   ['h1','h2'].forEach(function(k,i){var x=l[k];
-    var b='<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyHandout('+id+',\''+k+'\')">⧉ COPY HANDOUT</button><button class="btn sm" onclick="GTX.pdfHandout('+id+',\''+k+'\')">⬇ DOWNLOAD PDF</button><button class="btn sm alt" onclick="GTA.ph('+id+',\''+k+'\',false)">Print handout</button><button class="btn sm alt" onclick="GTA.ph('+id+',\''+k+'\',true)">Print + key</button></div><div class="hnd" id="'+k+'">'+md(x.md)+'</div><details><summary>Teacher key</summary><div class="ans">'+md(x.key||'Open answers — students answer in their own words.')+'</div></details>';
+    var b='<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyHandout('+id+',\''+k+'\')">⧉ COPY HANDOUT</button><button class="btn sm" onclick="GTX.pdfHandout('+id+',\''+k+'\')">⬇ DOWNLOAD PDF</button><button class="btn sm alt" onclick="GTA.ph('+id+',\''+k+'\',false)">Print handout</button><button class="btn sm alt" onclick="GTA.ph('+id+',\''+k+'\',true)">Print + key</button></div><div id="'+k+'">'+DSG.handout(l,k,false)+'</div><details><summary>Teacher key</summary><div class="ans">'+md(x.key||'Open answers — students answer in their own words.')+'</div></details>';
     h+=blk(9+i,'s'+(9+i),(i?'Topic Handout: ':'Speaking Handout: ')+esc(x.title),M[k],b);});
   h+=blk(11,'s11','Homework Assignment',M.hwk,'<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyHomework('+id+')">⧉ COPY HOMEWORK</button><button class="btn sm" onclick="GTX.pdfHomework('+id+')">⬇ DOWNLOAD HOMEWORK PDF</button><span class="src">student version — no answers</span></div><p>Homework comes from the Gateway Workbook. Tell students the pages and exercises; it will be checked at the start of the next lesson.</p>'+homeworkTbl(l));
   h+=blk(12,'s12','Lesson Review',M.rev2,md(l.review));
   h+='<div class="nav2">'+(prev?'<a class="btn alt" href="#/lesson/'+prev.id+'">← Lesson '+prev.id+'</a>':'<span></span>')+(next?'<a class="btn" href="#/lesson/'+next.id+'">Lesson '+next.id+' →</a>':'<span></span>')+'</div>';
-  V(h);
+  V(h+'</div>');
+  initBar(id);
   if(sub){var el=document.getElementById(sub);if(el)setTimeout(function(){el.scrollIntoView();},30);}
 }
 /* ---------- router ---------- */
