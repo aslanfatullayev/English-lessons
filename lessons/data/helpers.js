@@ -1,0 +1,5 @@
+/* Small builders used by the lesson files of Units 6–10 (keeps the handout layout identical in every lesson). */
+window.tbl=function(head,rows){return '| '+head.join(' | ')+' |\n|'+head.map(function(){return '---'}).join('|')+'|\n'+rows.map(function(r){return '| '+r.join(' | ')+' |'}).join('\n');};
+window.H1=function(o){return {title:o.title,md:'## Part 1 — Warm-up questions\n'+o.q+'\n## Part 2 — Dialogue\n'+o.dlg+'\n## Part 3 — Information gap: '+o.gap+'\nAsk your partner for the missing information. Do not look at your partner\'s table!\n\n**Student A**\n'+o.A+'\n\n**Student B**\n'+o.B+'\n\nModel: *'+o.model+'*\n## Part 4 — Role-play: '+o.roleT+'\n'+o.role+'\n## Part 5 — Challenge\n'+o.chal,key:'**Part 3:** '+o.key+' (Data invented by the handout author.)\nOther parts: open answers.'};};
+window.H2=function(title,md,key){return {title:title,md:md+'\n\n> This handout was written for this course (extra material, not Gateway exercises).',key:key};};
+window.REV=function(quiz,exitq,self,hwText){return '## Quick quiz (3 min)\n'+quiz+'\n## Exit ticket (2 min)\n'+exitq+'\n## Self-assessment\n'+self+'\n> Homework: '+hwText;};
