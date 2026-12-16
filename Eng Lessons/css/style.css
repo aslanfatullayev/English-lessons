@@ -89,3 +89,18 @@ input[type=text],input[type=date],select{font:inherit;padding:7px 10px;border:1p
  body.printing.wordsonly #printRoot .wt td.sr{display:none}
 }
 @page{size:A4;margin:14mm}
+
+/* copy / download buttons */
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btnrow.top{margin:0 0 16px}
+.btnrow .btn{min-height:38px}
+.toolbar.btnrow{margin-bottom:10px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#14213d;color:#fff;padding:11px 20px;border-radius:10px;font:600 14.5px var(--sans);box-shadow:0 6px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:100;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:#b91c1c}
+.navdl{display:block;width:calc(100% - 20px);margin:10px 10px 0;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 8px;font:700 12.5px var(--sans);cursor:pointer}
+.navdl:hover{filter:brightness(1.1)}
+.hrow{padding:12px 16px}
+.hline{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px}
+@media (max-width:700px){.btnrow .btn{min-height:46px;flex:1 1 44%;justify-content:center}.hline .btnrow{width:100%}}
+@media print{#toast,.btnrow,.navdl{display:none!important}}
