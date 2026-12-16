@@ -2,7 +2,7 @@
    Everything is built from the lesson data already on the site (window.GTA_CORE) — no hand-written text. */
 (function(){
 'use strict';
-var MONTH_SIZE=10; /* 45 lessons over 4.5 months ≈ 10 lessons a month */
+var MONTH_SIZE=12; /* 54 lessons over 4.5 months ≈ 12 lessons a month */
 function core(){return window.GTA_CORE;}
 function monthOf(id){return Math.ceil(id/MONTH_SIZE);}
 function pad(n){return (n<10?'0':'')+n;}
@@ -98,6 +98,51 @@ function lessonSections(id){
   return sec;
 }
 function lessonHeader(l){var C=core();return {title:'Gateway Lesson '+pad(l.id)+' — '+l.title,lines:[l.unit+' · Month '+monthOf(l.id)+' · Lesson '+l.id+' of '+C.TOTAL,'Topic: '+(l.topic||''),'Duration: 120 minutes · '+core().words(l.id).length+' new words · 2 handouts']};}
+
+
+/* ---------- STUDENT VERSION: built only from whitelisted, student-facing fields (never from answer fields) ---------- */
+function scrub(t){return String(t==null?'':t).replace(/\s*\([^()]*Teacher's Book[^()]*\)/gi,'').replace(/(^|\n)(>\s*)?Teacher's Book:\s*/g,'$1$2').replace(/The Teacher's Book continues/g,'The routine continues').replace(/\s+\./g,'.');}
+function studentExplain(md){
+  var out=[],skip=false;
+  parseMd(scrub(md)).forEach(function(k){
+    if(k.t==='h'){skip=/comprehension check|teacher/i.test(k.s);if(skip)return;}
+    if(skip)return;
+    if(k.t==='note'&&/^\s*(answers?|key|time)\b/i.test(k.s))return;
+    if((k.t==='note'||k.t==='p')&&/^Teacher's Book:\s*/.test(k.s))k=Object.assign({},k,{s:k.s.replace(/^Teacher's Book:\s*/,'')});
+    out.push(k);
+  });
+  return out;
+}
+function hwStudentTokens(l){
+  var C=core(),o=[];
+  if(!l.hw||!l.hw.length){o.push(P('No homework assigned.'));return o;}
+  l.hw.forEach(function(x){
+    var w=C.wbInfo(x.p);
+    o.push(P('**Gateway Workbook · '+l.unit+' · page '+x.p+'**'+(x.ex?' · exercises '+x.ex:' · do the whole page')+(w&&w.sec&&w.sec.length?' ['+w.sec.join(' / ')+']':'')));
+    if(w&&w.ins&&w.ins.length)o.push({t:'ul',items:w.ins});
+  });
+  o.push(P('Do the homework in your Workbook. Bring it to the next lesson.'));
+  return o;
+}
+function studentSections(id){
+  var C=core(),l=C.BYID[id],r=l.refs||{},sec=[],W=C.words(id),n=0;
+  var add=function(title,tokens,extra){n++;var s={n:n,title:title,tokens:tokens};if(extra)for(var k in extra)s[k]=extra[k];sec.push(s);};
+  var o=[T('Lesson goals',3),{t:'ul',items:l.goals||[]}];
+  if((r.sb||[]).length){o.push(T("Student's Book",3));o.push(TBL(['Page','Section','Exercises'],(r.sb||[]).map(function(x){return ['p.'+x.p,x.s,x.ex||''];}),{plain:true,w:[50,'*',80]}));}
+  add('Lesson Overview',o);
+  add('Topic Explanation: '+l.explain.title,studentExplain(l.explain.md));
+  var tasks=(l.sbp||[]).map(function(x){return [x[0],scrub(x[1])];});
+  if(tasks.length)add("Student's Book Practice",[TBL(['SB','Task'],tasks,{plain:true,w:[70,'*']})]);
+  add(W.length+' New Vocabulary Words',[wordTbl(W)],{pageBreak:true});
+  ['h1','h2'].forEach(function(k,i){add((i?'Topic Practice Handout: ':'Speaking Handout: ')+l[k].title,handoutTokens(l,k,false),{pageBreak:true});});
+  add('Homework',hwStudentTokens(l),{pageBreak:true});
+  return sec;
+}
+function studentDoc(id){var l=core().BYID[id];return {title:'Gateway Lesson '+pad(id)+' — '+l.title,lines:[l.unit+' · Lesson '+id+' of '+core().TOTAL,'Topic: '+(l.topic||''),'Student version'],sections:studentSections(id)};}
+function homeworkDoc(id){
+  var l=core().BYID[id];
+  return {title:'Gateway Lesson '+pad(id)+' — Homework',lines:['Lesson '+id+' — '+l.title,'Topic: '+(l.topic||''),'Book: Gateway Workbook · '+l.unit,'Name: ____________________   Date: ______________'],sections:[{title:'Homework',tokens:hwStudentTokens(l)}]};
+}
 
 /* ---------- tokens → plain text / html ---------- */
 function toText(tokens){
@@ -287,10 +332,15 @@ function makePdf(dd,name,okMsg,busyMsg){
 /* ---------- public API ---------- */
 var GTX={
   monthOf:monthOf,MONTH_SIZE:MONTH_SIZE,
-  copyLesson:function(id){return copyDoc(lessonDoc(id),'Lesson copied successfully!');},
+  copyLesson:function(id,ver){var st=ver==='student';var dd=document.querySelector('details.cpick[open]');if(dd)dd.removeAttribute('open');return copyDoc(st?studentDoc(id):lessonDoc(id),st?'Student version copied successfully!':'Teacher version copied successfully!');},
+  copyHomework:function(id){return copyDoc(homeworkDoc(id),'Homework copied successfully!');},
   copyVocab:function(id){return copyDoc(vocabDoc(id),core().words(id).length+' vocabulary words copied successfully!');},
   copyHandout:function(id,k){return copyDoc(handoutDoc(id,k),handoutName(k)+' copied successfully!');},
-  pdfLesson:function(id){var d=lessonDoc(id);return makePdf(docPdf(d,{fs:9.5,headerText:'Gateway Teacher Assistant · Lesson '+id,footerText:'Gateway Lesson '+pad(id),showSecTitle:true}),'Gateway_Lesson_'+pad(id)+'.pdf','Lesson PDF downloaded: Gateway_Lesson_'+pad(id)+'.pdf');},
+  pdfLesson:function(id,ver){
+    var st=ver==='student',nm='Gateway_Lesson_'+pad(id)+(st?'_Student':'_Teacher')+'.pdf';
+    return makePdf(docPdf(st?studentDoc(id):lessonDoc(id),{fs:st?10:9.5,headerText:'Gateway Teacher Assistant · Lesson '+id+(st?' · Student':' · Teacher'),footerText:'Gateway Lesson '+pad(id)+(st?' · Student version':' · Teacher version'),showSecTitle:true}),nm,(st?'Student':'Teacher')+' PDF downloaded: '+nm);
+  },
+  pdfHomework:function(id){var nm='Gateway_Lesson_'+pad(id)+'_Homework.pdf';return makePdf(docPdf(homeworkDoc(id),{fs:11,headerText:'Gateway Teacher Assistant · Lesson '+id,footerText:'Lesson '+id+' · Homework'}),nm,'Homework PDF downloaded: '+nm);},
   pdfVocab:function(id){var d=vocabDoc(id);return makePdf(docPdf(d,{landscape:true,fs:9,vocabFs:9,headerText:'Gateway Teacher Assistant · Lesson '+id+' · Vocabulary',footerText:'Gateway Lesson '+pad(id)+' · Vocabulary'}),'Gateway_Lesson_'+pad(id)+'_Vocabulary.pdf','Vocabulary PDF downloaded: Gateway_Lesson_'+pad(id)+'_Vocabulary.pdf');},
   pdfHandout:function(id,k){
     var d=handoutDoc(id,k),nm=k==='h1'?'Speaking':'TopicPractice';
@@ -329,7 +379,7 @@ var GTX={
     dd.header=function(cp){return cp<=2?null:{text:'Gateway Teacher Assistant · Complete Handout Collection',fontSize:8,color:'#7f93ba',margin:[40,18,0,0]};};
     return makePdf(dd,'Gateway_All_Handouts.pdf','All handouts PDF downloaded: '+n+' lessons, '+(n*2)+' handouts.','Preparing the PDF with '+(n*2)+' handouts — this can take up to a minute…');
   },
-  _docs:{lessonDoc:lessonDoc,vocabDoc:vocabDoc,handoutDoc:handoutDoc,docParts:docParts}
+  _docs:{studentDoc:studentDoc,homeworkDoc:homeworkDoc,lessonDoc:lessonDoc,vocabDoc:vocabDoc,handoutDoc:handoutDoc,docParts:docParts}
 };
 window.GTX=GTX;
 })();

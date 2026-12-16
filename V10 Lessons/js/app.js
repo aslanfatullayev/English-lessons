@@ -19,7 +19,7 @@ function stages(l){var t=l.times||{};return META.stages.map(function(s){return {
 function dateFor(id){
   if(!mem.start)return '';
   var p=mem.start.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
-  var sizes=mem.pace==='3'?[3]:mem.pace==='2'?[2]:[2,2,3],DAYS={2:[0,3],3:[0,2,4]};
+  var sizes=mem.pace==='3'?[3]:mem.pace==='2'?[2]:[3,3,3,2],DAYS={2:[0,3],3:[0,2,4]};
   var n=0,w=0;
   while(true){var sz=sizes[w%sizes.length];if(id<=n+sz){var k=id-n-1;d.setDate(d.getDate()+w*7+DAYS[sz][k]);break;}n+=sz;w++;}
   return d.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'});
@@ -66,7 +66,7 @@ var LINKS=[['#/','Dashboard'],['#/roadmap','Course Roadmap'],['#/lessons','All L
 function nav(){
   var cur=location.hash||'#/';var h='';
   LINKS.forEach(function(a){var on=cur===a[0]||(a[0]!=='#/'&&cur.indexOf(a[0])===0);h+='<a href="'+a[0]+'" class="'+(on?'on':'')+'">'+a[1]+'</a>';});
-  h+='<button class="navdl" onclick="GTX.pdfAllHandouts()">⬇ DOWNLOAD ALL HANDOUTS PDF</button>';
+  h+='<button class="navdl" onclick="GTX.pdfAllHandouts()">⬇ DOWNLOAD ALL '+(LES.length*2)+' HANDOUTS PDF</button>';
   h+='<div class="grp">Lessons</div>';
   META.units.forEach(function(u){
     var ls=LES.filter(function(l){return l.unit===u.id;});if(!ls.length)return;
@@ -86,14 +86,14 @@ function dash(){
   h+='<div class="grid g4"><div class="stat"><b>'+TOTAL+'</b><span>lessons in the course</span></div><div class="stat"><b>'+d+'</b><span>lessons taught</span></div><div class="stat"><b>'+(LES.length)+'</b><span>lessons ready on the site</span></div><div class="stat"><b>'+LES.reduce(function(a,l){return a+words(l.id).length;},0)+'</b><span>words in the vocabulary lists</span></div></div>';
   h+='<div class="card" style="margin-top:16px"><b>Course progress: '+pc+'%</b><div class="bar" style="margin-top:8px"><i style="width:'+pc+'%"></i></div></div>';
   if(n){h+='<div class="card"><span class="tag o">Next lesson</span><h2 style="margin-top:8px">Lesson '+n.id+'. '+esc(n.title)+'</h2><p class="sub" style="margin:0 0 12px">'+esc(n.unit)+' · '+esc(n.topic||'')+(dateFor(n.id)?' · '+dateFor(n.id):'')+'</p><a class="btn acc" href="#/lesson/'+n.id+'">Open lesson →</a></div>';}
-  h+='<div class="grid g2"><div class="card"><h3 style="margin-top:0">About the course</h3><ul><li>Level: Gateway 2nd Edition <b>A1+</b>, students aged 12+.</li><li>Starter unit + 10 units, '+TOTAL+' lessons of 120 minutes spread over <b>4.5 months</b> (about 10 lessons a month, 2–3 a week).</li><li>Every lesson: homework check, vocabulary revision, warm-up, explanation, Student\'s Book practice, 60 new words, 2 handouts, Workbook homework, review.</li></ul></div>';
+  h+='<div class="grid g2"><div class="card"><h3 style="margin-top:0">About the course</h3><ul><li>Level: Gateway 2nd Edition <b>A1+</b>, students aged 12+.</li><li>Starter unit + 10 units, '+TOTAL+' lessons of 120 minutes spread over <b>4.5 months</b> (about 12 lessons a month, 2–3 a week).</li><li>Every lesson: homework check, vocabulary revision, warm-up, explanation, Student\'s Book practice, 60 new words, 2 handouts, Workbook homework, review.</li></ul></div>';
   h+='<div class="card"><h3 style="margin-top:0">Lesson dates</h3><p class="src">Choose the date of the first lesson and the pace; the site will show a schedule.</p><input type="date" value="'+esc(mem.start)+'" onchange="GTA.setStart(this.value)"> <select onchange="GTA.setPace(this.value)"><option value="plan"'+(mem.pace==='plan'?' selected':'')+'>4.5-month plan: 2–3 lessons a week</option><option value="3"'+(mem.pace==='3'?' selected':'')+'>3 lessons a week (Mon/Wed/Fri)</option><option value="2"'+(mem.pace==='2'?' selected':'')+'>2 lessons a week (Mon/Thu)</option></select></div></div>';
   h+='<div class="card"><h3 style="margin-top:0">Books and sources</h3><table><tr><th>Book</th><th>What the site uses</th></tr><tr><td>Gateway Student\'s Book</td><td>Page and exercise numbers come from the headings and instructions in the Teacher\'s Book (the Student\'s Book itself was not provided).</td></tr><tr><td>Gateway Workbook</td><td>Page, exercises, instructions and answer key (the key comes from the Teacher\'s Book).</td></tr><tr><td>Vocabulary Book</td><td><b>Oxford Word Skills Basic</b> was provided — it is not the Gateway Vocabulary Book. Every word is labelled with its real source.</td></tr><tr><td>Gateway Teacher\'s Book</td><td>Methodology, answers, audioscripts and the Workbook answer key.</td></tr></table></div>';
   V(h);
 }
 function roadmap(){
   var months=Math.ceil(TOTAL/GTX.MONTH_SIZE);
-  var h=head('Course Roadmap','4.5 months · '+TOTAL+' lessons of 120 minutes · about 10 lessons a month (2–3 a week).');
+  var h=head('Course Roadmap','4.5 months · '+TOTAL+' lessons of 120 minutes · about 12 lessons a month (about 3 a week).');
   for(var m=1;m<=months;m++){
     var ls=LES.filter(function(l){return GTX.monthOf(l.id)===m;});
     var tot=Math.min(m*GTX.MONTH_SIZE,TOTAL)-(m-1)*GTX.MONTH_SIZE;
@@ -128,7 +128,7 @@ function vocab(arg){
 function handouts(){
   var n=LES.length,months=Math.ceil(TOTAL/GTX.MONTH_SIZE);
   var h=head('ALL HANDOUTS','Every Speaking and Topic Practice handout of the course, by month and lesson. '+n+' of '+TOTAL+' lessons · '+(n*2)+' handouts.');
-  h+='<div class="card"><div class="btnrow"><button class="btn acc" onclick="GTX.pdfAllHandouts()">⬇ DOWNLOAD ALL HANDOUTS PDF</button></div><p class="src" style="margin:8px 0 0">One PDF with a title page and contents; each lesson starts on a new page (Speaking, then Topic Practice). Student version — no teacher keys. Built from the handouts on this site'+(n<TOTAL?' — <b>only '+n+' of '+TOTAL+' lessons are included</b>':'')+'.</p></div>';
+  h+='<div class="card"><div class="btnrow"><button class="btn acc" onclick="GTX.pdfAllHandouts()">⬇ DOWNLOAD ALL '+(n*2)+' HANDOUTS PDF</button></div><p class="src" style="margin:8px 0 0">One PDF with a title page and contents; each lesson starts on a new page (Speaking, then Topic Practice). Student version — no teacher keys. Built from the handouts on this site'+(n<TOTAL?' — <b>only '+n+' of '+TOTAL+' lessons are included</b>':'')+'.</p></div>';
   for(var m=1;m<=months;m++){
     var ls=LES.filter(function(l){return GTX.monthOf(l.id)===m;});if(!ls.length)continue;
     h+='<h3>MONTH '+m+'</h3>';
@@ -194,7 +194,7 @@ function lesson(id,sub){
   var prev=BYID[id-1],next=BYID[id+1],r=l.refs||{};
   var h='<div class="crumb">'+esc(l.unit)+' · Lesson '+l.id+' of '+TOTAL+(dateFor(id)?' · '+dateFor(id):'')+'</div>';
   h+='<div class="lhead"><div><h1>'+esc(l.title)+'</h1><p class="sub">'+esc(l.topic||'')+'</p></div><div class="pillrow"><label class="chk"><input type="checkbox" '+(isDone(id)?'checked':'')+' onchange="GTA.tgl('+id+',this)"> Lesson taught</label><button class="btn alt sm" onclick="GTA.pp()">Print / PDF this page</button></div></div>';
-  h+='<div class="btnrow top"><button class="btn acc" onclick="GTX.copyLesson('+id+')">⧉ COPY FULL LESSON</button><button class="btn" onclick="GTX.pdfLesson('+id+')">⬇ DOWNLOAD LESSON PDF</button></div>';
+  h+='<div class="btnrow top"><details class="cpick"><summary class="btn acc">⧉ COPY FULL LESSON ▾</summary><div class="cpop"><button class="btn sm" onclick="GTX.copyLesson('+id+',\'teacher\')">Copy Teacher Version</button><button class="btn sm alt" onclick="GTX.copyLesson('+id+',\'student\')">Copy Student Version</button></div></details><button class="btn" onclick="GTX.pdfLesson('+id+',\'teacher\')">⬇ DOWNLOAD TEACHER PDF</button><button class="btn alt" onclick="GTX.pdfLesson('+id+',\'student\')">⬇ DOWNLOAD STUDENT PDF</button></div>';
   /* 1 overview */
   var o='<h3 style="margin-top:0">Lesson goals</h3>'+md((l.goals||[]).map(function(g){return '- '+g;}).join('\n'));
   o+='<h3>Gateway books for this lesson</h3><table><tr><th>Book</th><th>What to use</th></tr><tr><td>Student\'s Book</td><td>'+(r.sb||[]).map(function(x){return '<b>p.'+esc(x.p)+'</b> — '+esc(x.s)+(x.ex?', exercises '+esc(x.ex):'');}).join('<br>')+'</td></tr><tr><td>Teacher\'s Book</td><td>'+(r.tb||[]).map(esc).join('<br>')+'</td></tr><tr><td>Workbook (homework)</td><td>'+(l.hw||[]).map(function(x){return 'p.'+x.p+(x.ex?' (ex. '+esc(x.ex)+')':'');}).join(', ')+'</td></tr><tr><td>Vocabulary Book</td><td>'+(r.ows||[]).map(function(u){var m=META.ows[u];return 'Oxford Word Skills Basic, Unit '+u+(m?' «'+esc(m[0])+'», p.'+m[1]:'');}).join('<br>')+' <span class="src">(the Gateway Vocabulary Book was not provided)</span></td></tr></table>';
@@ -225,7 +225,7 @@ function lesson(id,sub){
   ['h1','h2'].forEach(function(k,i){var x=l[k];
     var b='<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyHandout('+id+',\''+k+'\')">⧉ COPY HANDOUT</button><button class="btn sm" onclick="GTX.pdfHandout('+id+',\''+k+'\')">⬇ DOWNLOAD PDF</button><button class="btn sm alt" onclick="GTA.ph('+id+',\''+k+'\',false)">Print handout</button><button class="btn sm alt" onclick="GTA.ph('+id+',\''+k+'\',true)">Print + key</button></div><div class="hnd" id="'+k+'">'+md(x.md)+'</div><details><summary>Teacher key</summary><div class="ans">'+md(x.key||'Open answers — students answer in their own words.')+'</div></details>';
     h+=blk(9+i,'s'+(9+i),(i?'Topic Handout: ':'Speaking Handout: ')+esc(x.title),M[k],b);});
-  h+=blk(11,'s11','Homework Assignment',M.hwk,'<p>Homework comes from the Gateway Workbook. Tell students the pages and exercises; it will be checked at the start of the next lesson.</p>'+homeworkTbl(l));
+  h+=blk(11,'s11','Homework Assignment',M.hwk,'<div class="toolbar btnrow"><button class="btn sm acc" onclick="GTX.copyHomework('+id+')">⧉ COPY HOMEWORK</button><button class="btn sm" onclick="GTX.pdfHomework('+id+')">⬇ DOWNLOAD HOMEWORK PDF</button><span class="src">student version — no answers</span></div><p>Homework comes from the Gateway Workbook. Tell students the pages and exercises; it will be checked at the start of the next lesson.</p>'+homeworkTbl(l));
   h+=blk(12,'s12','Lesson Review',M.rev2,md(l.review));
   h+='<div class="nav2">'+(prev?'<a class="btn alt" href="#/lesson/'+prev.id+'">← Lesson '+prev.id+'</a>':'<span></span>')+(next?'<a class="btn" href="#/lesson/'+next.id+'">Lesson '+next.id+' →</a>':'<span></span>')+'</div>';
   V(h);

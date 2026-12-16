@@ -104,3 +104,7 @@ input[type=text],input[type=date],select{font:inherit;padding:7px 10px;border:1p
 .hline{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px}
 @media (max-width:700px){.btnrow .btn{min-height:46px;flex:1 1 44%;justify-content:center}.hline .btnrow{width:100%}}
 @media print{#toast,.btnrow,.navdl{display:none!important}}
+
+.cpick{position:relative;display:inline-block}.cpick summary{list-style:none}.cpick summary::-webkit-details-marker{display:none}
+.cpick .cpop{position:absolute;z-index:30;top:44px;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);min-width:210px}
+@media print{.cpick{display:none!important}}
